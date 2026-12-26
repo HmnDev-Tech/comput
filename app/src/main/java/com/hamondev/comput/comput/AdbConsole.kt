@@ -77,7 +77,13 @@ private class Pipe(private val descriptor: ParcelFileDescriptor) {
 
     fun drain() {
         if (closed || poll.revents.toInt() == 0) return
-        val count = Os.read(descriptor.fileDescriptor, buffer, 0, buffer.size)
+        val count = try {
+            Os.read(descriptor.fileDescriptor, buffer, 0, buffer.size)
+        } catch (e: android.system.ErrnoException) {
+            if (e.errno == OsConstants.EINTR || e.errno == OsConstants.EAGAIN) return
+            closed = true
+            return
+        }
         if (count <= 0) {
             closed = true
             return

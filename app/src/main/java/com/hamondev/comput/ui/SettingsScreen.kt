@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.hamondev.comput.AppLock
 import com.hamondev.comput.ComputApp
 import com.hamondev.comput.R
 import com.hamondev.comput.SheveryBridge
@@ -211,7 +210,7 @@ fun SettingsScreen(onOpenLicenses: () -> Unit = {}) {
                 Text(
                     stringResource(R.string.settings_default_mode) + ": " +
                         stringResource(
-                            if (state.mode == ComputMode.ADB) R.string.comput_shell
+                            if (prefs.defaultMode == ComputMode.ADB.name) R.string.comput_shell
                             else R.string.comput_external
                         ),
                     style = MaterialTheme.typography.bodyMedium
@@ -232,13 +231,19 @@ fun SettingsScreen(onOpenLicenses: () -> Unit = {}) {
                     Text(stringResource(R.string.settings_app_lock))
                     Switch(
                         checked = prefs.appLock,
-                        onCheckedChange = { prefs.setAppLock(it) }
+                        onCheckedChange = {
+                            prefs.setAppLock(it)
+                            (context as? FragmentActivity)?.window?.let { win ->
+                                val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+                                if (it) win.addFlags(flag) else win.clearFlags(flag)
+                            }
+                        }
                     )
                 }
                 if (prefs.appLock) {
                     FilledTonalButton(onClick = {
                         (context as? FragmentActivity)?.let { activity ->
-                            AppLock.unlock(activity) { /* no-op: user just authenticated */ }
+                            ComputApp.appLock.unlock(activity) { /* no-op: user just authenticated */ }
                         }
                     }) {
                         Text(stringResource(R.string.lock_unlock))

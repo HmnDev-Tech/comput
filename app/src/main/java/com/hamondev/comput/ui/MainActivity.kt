@@ -68,21 +68,36 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         ComputApp.appLock.onAppForeground()
+        updateSecureFlag()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateSecureFlag()
     }
 
     override fun onStop() {
         if (!isChangingConfigurations) ComputApp.appLock.onAppBackground()
         super.onStop()
     }
+
+    private fun updateSecureFlag() {
+        val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        if (ComputApp.prefs.appLock) {
+            window.addFlags(secure)
+        } else {
+            window.clearFlags(secure)
+        }
+    }
 }
 
 @Composable
 fun AppRoot() {
     val lock = ComputApp.appLock
+    val activity = LocalActivity.current as? FragmentActivity
     if (!lock.unlocked) {
         LockScreen(onUnlock = {
-            val activity = LocalActivity.current as FragmentActivity
-            lock.unlock(activity) { }
+            if (activity != null) lock.unlock(activity) { }
         })
         return
     }

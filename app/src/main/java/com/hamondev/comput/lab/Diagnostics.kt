@@ -68,13 +68,21 @@ fun diagnosticReport(context: Context, shevery: SheveryStatus): String {
     val lines = buildList {
         add("Comput diagnostics")
         add("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
-        add("App: 1.0.0 (${Build.VERSION.SDK_INT})")
-        add("Device: ${Build.MANUFACTURER} ${Build.MODEL} (API ${Build.VERSION.RELEASE})")
+        val sdkLabel = if (Build.VERSION.SDK_INT >= 36) {
+            val major = Build.VERSION.SDK_INT_FULL / 100_000
+            val minor = Build.VERSION.SDK_INT_FULL % 100_000
+            if (minor > 0) "$major.$minor" else "$major"
+        } else {
+            Build.VERSION.SDK_INT.toString()
+        }
+        add("App: 1.0.0 (SDK $sdkLabel)")
+        add("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
         add("")
         add("Shevery: connected=${shevery.connected} granted=${shevery.granted} " +
                 "shellExec=${shevery.shellExec} uid=${shevery.uid} version=${shevery.version}")
-        val termux = context.packageManager.getInstalledPackages(0)
-            .firstOrNull { it.packageName == "com.termux" }
+        val termux = runCatching {
+            context.packageManager.getPackageInfo("com.termux", 0)
+        }.getOrNull()
         add("External Termux: ${termux?.versionName ?: "not installed"}")
         add("RUN_COMMAND: ${if (context.checkSelfPermission("com.termux.permission.RUN_COMMAND") == PackageManager.PERMISSION_GRANTED) "granted" else "denied"}")
         val root = File(context.noBackupFilesDir, "comput-termux")

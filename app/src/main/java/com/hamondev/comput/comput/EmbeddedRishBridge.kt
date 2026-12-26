@@ -94,6 +94,7 @@ class EmbeddedRishBridge(scope: CoroutineScope) : AutoCloseable {
                 }
             }
             val remote = checkNotNull(SheveryPrivilege.getBinder()) { "Start Shevery via ADB first." }
+            check(SheveryPrivilege.isGranted()) { "ADB privileges are not granted in Shevery." }
             check(remote.pingBinder() && EmbeddedRish.isShellUid(SheveryPrivilege.getUid()) &&
                 SheveryPrivilege.getBinder() === remote) { "Shevery must be running via ADB (UID 2000)." }
             check(SheveryPrivilege.getVersion() >= 12) { "Shevery server is too old for rish." }

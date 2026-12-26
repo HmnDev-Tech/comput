@@ -61,9 +61,13 @@ internal class TermuxRuntime(private val context: Context) {
             check(stage.mkdir())
             try {
                 val url = URL("https://github.com/termux/termux-packages/releases/download/$RELEASE/bootstrap-$arch.zip")
-                val connection = url.openConnection().apply {
+                val connection = (url.openConnection() as javax.net.ssl.HttpsURLConnection).apply {
                     connectTimeout = 15000
                     readTimeout = 30000
+                    instanceFollowRedirects = true
+                }
+                check(connection.responseCode == java.net.HttpURLConnection.HTTP_OK) {
+                    "Termux download failed: HTTP ${connection.responseCode}"
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
                 connection.getInputStream().use { input ->
@@ -115,10 +119,16 @@ internal class TermuxRuntime(private val context: Context) {
     }
 
     private suspend fun extract(archive: File, stage: File) {
+        val stageCanonical = stage.canonicalPath + File.separator
         fun child(name: String): File {
-            require(!name.startsWith('/') && ".." !in name.split('/'))
-            return File(stage, name)
+            require(!name.startsWith('/') && '\\' !in name && ".." !in name.split('/'))
+            val candidate = File(stage, name)
+            require(candidate.canonicalPath.startsWith(stageCanonical) || candidate.canonicalPath == stage.canonicalPath)
+            return candidate
         }
+        var extractedBytes = 0L
+        val maxExtractedBytes = 512L * 1024 * 1024
+        val buffer = ByteArray(65536)
         ZipFile(archive).use { zip ->
             for (entry in zip.entries()) {
                 currentCoroutineContext().ensureActive()
@@ -130,7 +140,17 @@ internal class TermuxRuntime(private val context: Context) {
                     continue
                 }
                 target.parentFile!!.mkdirs()
-                zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
+                zip.getInputStream(entry).use { input ->
+                    target.outputStream().use { output ->
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            extractedBytes += count
+                            check(extractedBytes <= maxExtractedBytes) { "Oversized Termux extraction" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
                 if (name.startsWith("bin/") || name.startsWith("libexec/") ||
                     name.startsWith("lib/apt/") || name.endsWith("/termux-bootstrap-second-stage.sh")
                 ) Os.chmod(target.path, 448) // 0700

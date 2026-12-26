@@ -162,7 +162,7 @@
 
     <string name="settings_behavior">Behavior</string>
     <string name="settings_data">Data</string>
-    <string name="settings_about_text">Standalone Comput console: ADB shell via Shevery, external Termux, and a built-in PRoot Termux. Built with Material 3 Expressive.</string>
+    <string name="settings_about_text">Standalone Comput console: ADB shell via Shevery, external Termux, and a built-in PRoot Termux.</string>
     <string name="settings_shevery_status">Shevery: %1$s</string>
     <string name="settings_import_ok">Data imported.</string>
     <string name="settings_import_fail">Import failed</string>

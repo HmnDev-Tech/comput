@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -51,10 +52,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -243,7 +240,7 @@ fun ConsoleScreen() {
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Tool(Icons.Rounded.ArrowDownward, R.string.comput_filter, filter != null) {
+                    Tool(painter = painterResource(R.drawable.ic_search_24), label = R.string.comput_filter, active = filter != null) {
                         filter = if (filter == null) "" else null
                     }
                     Tool(painter = painterResource(R.drawable.ic_history_24), label = R.string.comput_history) {
@@ -594,8 +591,11 @@ private fun OutputCard(
                     }
                     IconButton(onClick = { onFullscreenChange(!fullscreen) }) {
                         Icon(
-                            if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                            stringResource(
+                            painterResource(
+                                if (fullscreen) R.drawable.ic_fullscreen_exit_24
+                                else R.drawable.ic_fullscreen_24
+                            ),
+                            contentDescription = stringResource(
                                 if (fullscreen) R.string.comput_exit_fullscreen else R.string.comput_fullscreen
                             )
                         )
@@ -739,8 +739,8 @@ private fun Transcript(
                 }
             ) {
                 Icon(
-                    Icons.Rounded.ArrowDownward,
-                    stringResource(R.string.comput_bottom)
+                    painterResource(R.drawable.ic_arrow_downward_24),
+                    contentDescription = stringResource(R.string.comput_bottom)
                 )
             }
         }

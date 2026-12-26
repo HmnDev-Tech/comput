@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.hamondev.comput.comput
 
 import android.content.ClipboardManager
@@ -31,8 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +109,7 @@ class LocalTerminalActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         ComputApp.appLock.terminalVisible++
+        updateSecureFlag()
         // A notification can reopen this Activity directly after the app lock expires.
         unlocked = !ComputApp.prefs.appLock || ComputApp.appLock.unlocked
         if (!unlocked) {
@@ -122,6 +124,15 @@ class LocalTerminalActivity : FragmentActivity() {
         }
     }
 
+    private fun updateSecureFlag() {
+        val secure = android.view.WindowManager.LayoutParams.FLAG_SECURE
+        if (ComputApp.prefs.appLock) {
+            window.addFlags(secure)
+        } else {
+            window.clearFlags(secure)
+        }
+    }
+
     override fun onPause() {
         ComputApp.appLock.terminalVisible = (ComputApp.appLock.terminalVisible - 1).coerceAtLeast(0)
         // Keep the service running, but detach the display until the next auth check.
@@ -130,7 +141,10 @@ class LocalTerminalActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        if (bound) unbindService(connection)
+        if (bound) {
+            unbindService(connection)
+            bound = false
+        }
         super.onDestroy()
     }
 
@@ -184,10 +198,13 @@ class LocalTerminalActivity : FragmentActivity() {
                             ComputApp.prefs.terminalFontSize.sp.roundToPx()
                         }
                         val session = terminal.session ?: return@Column
-                        if (ComputApp.prefs.keepScreenOn) {
-                            DisposableEffect(session) {
+                        val keepScreenOn = ComputApp.prefs.keepScreenOn
+                        DisposableEffect(session, keepScreenOn) {
+                            if (keepScreenOn) {
                                 window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                                onDispose { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+                            }
+                            onDispose {
+                                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                             }
                         }
                         key(session) {
@@ -237,7 +254,10 @@ class LocalTerminalActivity : FragmentActivity() {
                                     ) { Text(key.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 }
                                 IconButton(onClick = terminal::keyboard) {
-                                    Icon(Icons.Rounded.Keyboard, stringResource(R.string.comput_local_keyboard))
+                                    Icon(
+                                        painterResource(R.drawable.ic_keyboard_24),
+                                        contentDescription = stringResource(R.string.comput_local_keyboard)
+                                    )
                                 }
                             }
                             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {

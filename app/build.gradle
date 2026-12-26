@@ -1,6 +1,5 @@
 plugins {
     id('com.android.application')
-    id('org.jetbrains.kotlin.android')
     id('org.jetbrains.kotlin.plugin.compose')
 }
 
@@ -96,12 +95,15 @@ def buildComputRish = tasks.register("buildComputRish") {
             def dstDir = new File(computJniLibsDir, abi)
             dstDir.mkdirs()
             def dst = new File(dstDir, "libcomput-rish.so")
-            def pb = new ProcessBuilder(
+            def cmd = [
                     clang.absolutePath, "--target=${target}".toString(),
-                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fPIE", "-pie",
-                    rootProject.file("native/comput/rish.c").absolutePath,
-                    "-o", dst.absolutePath
-            )
+                    "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fPIE", "-pie"
+            ]
+            if (abi == "arm64-v8a" || abi == "x86_64") {
+                cmd.add("-Wl,-z,max-page-size=16384")
+            }
+            cmd.addAll([rootProject.file("native/comput/rish.c").absolutePath, "-o", dst.absolutePath])
+            def pb = new ProcessBuilder(cmd)
             pb.redirectErrorStream(true)
             def process = pb.start()
             def output = process.inputStream.text
@@ -134,7 +136,7 @@ dependencies {
     implementation 'androidx.compose.ui:ui-tooling-preview'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 
-    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.activity:activity-compose:1.13.1'
     implementation 'androidx.core:core-ktx:1.20.0'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1'

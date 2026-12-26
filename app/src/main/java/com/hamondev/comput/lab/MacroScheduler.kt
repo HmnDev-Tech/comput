@@ -39,10 +39,13 @@ class MacroWorker(appContext: Context, params: WorkerParameters) : Worker(appCon
         val command = prefs.getString(KEY_SCHEDULE_MACRO, null)
             ?: return Result.success()
         val output = try {
+            val script = com.hamondev.comput.comput.shellCommand(mode, command)
             runBlocking {
-                when (mode) {
-                    ComputMode.ADB -> runAdb(command)
-                    ComputMode.TERMUX -> runTermux(applicationContext, command)
+                kotlinx.coroutines.withTimeout(5 * 60_000L) {
+                    when (mode) {
+                        ComputMode.ADB -> runAdb(script)
+                        ComputMode.TERMUX -> runTermux(applicationContext, script)
+                    }
                 }
             }
         } catch (error: Exception) {
