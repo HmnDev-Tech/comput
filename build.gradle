@@ -1,0 +1,37 @@
+// Root build for Comput. Compile SDK, NDK and JDK are pinned once for every module.
+subprojects {
+    plugins.withId("com.android.base") {
+        android {
+            compileSdk {
+                version = release(37) {
+                    minorApiLevel = 1
+                }
+            }
+            buildToolsVersion = "37.0.0"
+            ndkVersion = "29.0.14206865"
+            defaultConfig {
+                minSdk = 24
+                targetSdk = 37
+            }
+            compileOptions {
+                sourceCompatibility = JavaVersion.VERSION_21
+                targetCompatibility = JavaVersion.VERSION_21
+            }
+        }
+    }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = "UTF-8"
+    }
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+            freeCompilerArgs.add("-opt-in=kotlin.RequiresOptIn")
+        }
+    }
+}
+
+ext {
+    // v1.0.0 line: keep code and name in sync with the GitHub release tag.
+    versionCode = 1
+    versionName = "1.0.0"
+}

@@ -1,0 +1,31 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        mavenLocal()
+    }
+    plugins {
+        id("com.android.application") version "9.5.3"
+        id("com.android.library") version "9.5.3"
+        id("org.jetbrains.kotlin.android") version "2.5.0"
+        id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        // Fresh Shevery-API (14.7.0) is published on the maven branch of the repo.
+        maven {
+            url = uri("https://raw.githubusercontent.com/HmnDev-Tech/Shevery-API/maven")
+            content {
+                includeGroup("com.hamondev.shevery.api")
+            }
+        }
+    }
+}
+
+rootProject.name = "comput"
+include(":app", ":terminal")
