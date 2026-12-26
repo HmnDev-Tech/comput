@@ -28,7 +28,7 @@ Without Shevery the app still works with external Termux and the built-in termin
 
 Requirements: JDK 21, Android SDK with NDK `29.0.14206865` and build-tools `37.0.0` (installed automatically by CI). APKs are produced by GitHub Actions on every push; tag `vX.Y.Z` also publishes a GitHub Release with APKs and `SHA256SUMS.txt`.
 
-Optional release signing: put `signing.properties` (see `signing.gradle`) next to `settings.gradle`, or set the `KEYSTORE_BASE64` repository secret in CI.
+Optional release signing: put `signing.properties` (see `signing.gradle`) next to `settings.gradle`, or configure the `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, and `KEYSTORE_ALIAS_PASSWORD` repository secrets in CI. Without a custom key, both variants use Android's debug signing configuration. CI debug keys are temporary: configure a persistent signing key before distributing builds that must support in-place updates. Incomplete custom signing settings fail explicitly instead of silently changing the signing certificate.
 
 ## Project layout
 

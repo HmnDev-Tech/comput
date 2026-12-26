@@ -96,7 +96,7 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     fun exportData(): String {
         val root = JSONObject()
         for (mode in ComputMode.entries) {
-            val session = sessions[mode] ?: continue
+            val session = if (mode == current.value.mode) current.value else sessions[mode] ?: continue
             val entry = JSONObject()
             entry.put("history", JSONArray(session.history))
             entry.put("macros", JSONObject(session.macros))
@@ -109,6 +109,7 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     fun importData(raw: String): Boolean {
         val root = runCatching { JSONObject(raw) }.getOrNull() ?: return false
         return try {
+            sessions[current.value.mode] = current.value
             for (mode in ComputMode.entries) {
                 val entry = root.optJSONObject(mode.name) ?: continue
                 val history = buildList {
@@ -125,7 +126,8 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
                         if (command.isNotBlank()) put(name, command)
                     }
                 }
-                sessions[mode] = ComputState(mode = mode, history = history, macros = macros)
+                val previous = if (mode == current.value.mode) current.value else sessions.getValue(mode)
+                sessions[mode] = previous.copy(history = history, macros = macros)
                 persistHistory(mode, history)
                 storeMacrosFor(mode, macros)
             }
@@ -138,7 +140,8 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearHistoryAndMacros() {
         for (mode in ComputMode.entries) {
-            sessions[mode] = ComputState(mode = mode)
+            val previous = if (mode == current.value.mode) current.value else sessions.getValue(mode)
+            sessions[mode] = previous.copy(history = emptyList(), macros = emptyMap())
             persistHistory(mode, emptyList())
             storeMacrosFor(mode, emptyMap())
         }

@@ -33,6 +33,7 @@ class MacroWorker(appContext: Context, params: WorkerParameters) : Worker(appCon
 
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(LAB_PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_SCHEDULE_ENABLED, false)) return Result.success()
         val mode = runCatching {
             ComputMode.valueOf(prefs.getString(KEY_SCHEDULE_MODE, "ADB") ?: "ADB")
         }.getOrDefault(ComputMode.ADB)

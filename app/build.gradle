@@ -22,15 +22,9 @@ android {
         compose true
         buildConfig false
     }
-    signingConfigs {
-        sign
-    }
     buildTypes {
-        debug {
-            signingConfig signingConfigs.sign
-        }
         release {
-            signingConfig signingConfigs.sign
+            signingConfig signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
