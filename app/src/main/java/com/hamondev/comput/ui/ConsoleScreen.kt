@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -193,7 +194,7 @@ fun ConsoleScreen() {
 
     if (fullscreen) {
         Column(
-            Modifier.fillMaxSize().windowInsetsPadding(safeDrawing)
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -363,14 +364,17 @@ private fun SheveryStatusCard(
     onRecheck: () -> Unit,
 ) {
     val reduced = LocalReducedMotion.current
-    val transition = rememberInfiniteTransition(label = "shevery-badge")
-    val turn by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = if (reduced) snap()
-        else infiniteRepeatable(tween(12_000)),
-        label = "shevery-badge-turn"
-    )
+    val turn = if (reduced) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "shevery-badge")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(12_000)),
+            label = "shevery-badge-turn"
+        ).value
+    }
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxWidth(),

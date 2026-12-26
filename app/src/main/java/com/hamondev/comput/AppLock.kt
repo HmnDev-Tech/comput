@@ -42,7 +42,8 @@ class AppLock(private val context: Context) {
             return
         }
         val manager = BiometricManager.from(activity)
-        val allowed = BiometricManager.BIOMETRIC_WEAK or BiometricManager.DEVICE_CREDENTIAL
+        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+            BiometricManager.Authenticators.DEVICE_CREDENTIAL
         val can = manager.canAuthenticate(allowed)
         if (can != BiometricManager.BIOMETRIC_SUCCESS) {
             // The setting is on but no credential exists; never brick the app.

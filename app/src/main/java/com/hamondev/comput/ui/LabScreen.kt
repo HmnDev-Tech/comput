@@ -273,7 +273,11 @@ fun LabScreen() {
                         Text(stringResource(R.string.lab_action_wifi_settings), maxLines = 1)
                     }
                     FilledTonalButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_BATTERY_USAGE_SUMMARY))
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY))
+                        }.onFailure {
+                            context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                        }
                     }) {
                         Text(stringResource(R.string.lab_action_battery_settings), maxLines = 1)
                     }

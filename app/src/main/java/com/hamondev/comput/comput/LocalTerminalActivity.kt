@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -154,7 +155,7 @@ class LocalTerminalActivity : FragmentActivity() {
         setContent {
             ComputTheme {
                 Surface {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(safeDrawing).imePadding()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                         if (!unlocked) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 FilledTonalButton(onClick = {

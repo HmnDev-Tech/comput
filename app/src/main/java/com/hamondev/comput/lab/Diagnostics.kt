@@ -29,7 +29,9 @@ object Dashboard {
     fun snapshot(context: Context): Snapshot {
         val batteryManager = context.getSystemService(BatteryManager::class.java)
         val level = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-        val tempTenths = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_TEMPERATURE) ?: -1
+        val tempTenths = context.registerReceiver(
+            null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+        )?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
         val battery = if (level in 0..100) {
             if (tempTenths > 0) "$level% · ${"%.1f".format(Locale.US, tempTenths / 10f)}°C"
             else "$level%"
@@ -43,8 +45,8 @@ object Dashboard {
         val memory = "%.1f GB / %.0f MB free".format(Locale.US, totalGb, availMb)
 
         val stat = StatFs(Environment.getDataDirectory().path)
-        val totalBytes = stat.totalBlocksLong * stat.blockSizeLong
-        val freeBytes = stat.availableBlocksLong * stat.blockSizeLong
+        val totalBytes = stat.totalBytes
+        val freeBytes = stat.availableBytes
         val storage = "%.0f GB / %.0f GB free".format(
             Locale.US, totalBytes / 1_073_741_824.0, freeBytes / 1_073_741_824.0
         )
