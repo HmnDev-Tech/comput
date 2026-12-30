@@ -6,6 +6,10 @@
 package com.hamondev.comput.ui.theme
 
 import android.os.Build
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.lerp
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.ColorScheme
@@ -66,11 +70,19 @@ private val seedPalettes = listOf(
 
 private fun schemeFrom(seed: SeedPalette, dark: Boolean): ColorScheme {
     val (p, s, t) = if (dark) seed.dark else seed.light
-    return if (dark) {
+    val base = if (dark) {
         darkColorScheme(primary = p, secondary = s, tertiary = t)
     } else {
         lightColorScheme(primary = p, secondary = s, tertiary = t)
     }
+    val ink = if (dark) Color.White else Color.Black
+    fun container(accent: Color) = lerp(base.surface, accent, if (dark) 0.22f else 0.16f)
+    return base.copy(
+        primaryContainer = container(p), onPrimaryContainer = lerp(p, ink, 0.45f),
+        secondaryContainer = container(s), onSecondaryContainer = lerp(s, ink, 0.45f),
+        tertiaryContainer = container(t), onTertiaryContainer = lerp(t, ink, 0.45f),
+        onPrimary = if (dark) Color.Black else Color.White
+    )
 }
 
 @Composable
@@ -81,6 +93,16 @@ fun ComputTheme(content: @Composable () -> Unit) {
         Preferences.MODE_LIGHT -> false
         Preferences.MODE_DARK, Preferences.MODE_BLACK -> true
         else -> isSystemInDarkTheme()
+    }
+    val window = LocalActivity.current?.window
+    SideEffect {
+        if (window != null) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+            if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        }
     }
     val base = when {
         prefs.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
@@ -95,9 +117,9 @@ fun ComputTheme(content: @Composable () -> Unit) {
             surfaceBright = Color(0xFF070707),
             surfaceContainerLowest = Color.Black,
             surfaceContainerLow = Color(0xFF070707),
-            surfaceContainer = Color(0xFF070707),
-            surfaceContainerHigh = Color(0xFF070707),
-            surfaceContainerHighest = Color(0xFF070707)
+            surfaceContainer = Color(0xFF121212),
+            surfaceContainerHigh = Color(0xFF202020),
+            surfaceContainerHighest = Color(0xFF2B2B2B)
         )
     } else {
         base

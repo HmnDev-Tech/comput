@@ -6,16 +6,16 @@ Standalone Android console: ADB shell through **Shevery**, external **Termux**, 
 
 ## Features
 
-- **Console** — run commands as ADB shell (UID 2000) via the fresh [Shevery-API](https://github.com/HmnDev-Tech/Shevery-API) 14.7.0, or in the installed Termux app (RUN_COMMAND). History, macros, filtering, full-screen output.
-- **Terminal** — private PRoot Linux environment bundled inside Comput: Bash, `pkg`, no separate Termux install. Packages and home files stay in the app.
-- **Lab** — experimental tools: auto-`rish` sessions, scheduled macros (WorkManager), system dashboard, diagnostics report, quick settings shortcuts.
+- **Console** — run commands as ADB shell (UID 2000) via the [Shevery-API](https://github.com/HmnDev-Tech/Shevery-API) 14.7.0, or in the installed Termux app (RUN_COMMAND). History, macros, filtering, full-screen output.
+- **Terminal** — private PRoot Linux environment bundled inside Comput: Bash, `pkg`, no separate Termux install. Set the font size or start new sessions in `rish` here.
+- **Lab** — scheduled macros (WorkManager), system dashboard, diagnostics report, quick settings shortcuts.
 - **Guide** — in-app setup walkthrough for both modes.
 - **Settings** — themes (system/light/dark/black night), dynamic color, seed palettes, reduced motion, app lock (biometric/credential), JSON export/import.
 
 ## ADB mode via Shevery
 
 1. Install [Shevery](https://github.com/HmnDev-Tech/Shevery-API) and start it over ADB.
-2. In Comput, tap **Grant via Shevery** and approve the permission dialog.
+2. In Comput, tap **Allow** and approve the permission dialog.
 3. Comput negotiates `CAP_SHELL_EXEC` and runs commands through `IShizukuService.newProcess`.
 
 Without Shevery the app still works with external Termux and the built-in terminal.

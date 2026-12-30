@@ -4,109 +4,103 @@ package com.hamondev.comput.ui
 
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
 import com.hamondev.comput.ComputApp
 import com.hamondev.comput.R
 import com.hamondev.comput.comput.LocalTerminalActivity
-import com.hamondev.comput.ui.theme.LocalReducedMotion
 
-/** Entry card for the built-in PRoot Termux session. */
 @Composable
-fun TerminalHomeScreen() {
+fun TerminalHomeScreen(clearance: Dp) {
     val context = LocalContext.current
     val prefs = ComputApp.prefs
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.nav_terminal)) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
-        }
-    ) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+    Sections(clearance) {
+        Surface(
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            shape = RoundedCornerShape(32.dp)
         ) {
-            Surface(
-                Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Column(
-                    Modifier.padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(stringResource(R.string.terminal_hero_title), style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    if (prefs.autoRish) "$ rish" else "$ bash",
+                    fontSize = prefs.terminalFontSize.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Button(
+                    onClick = { context.startActivity(Intent(context, LocalTerminalActivity::class.java)) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 ) {
-                    Icon(
-                        painterResource(R.drawable.ic_terminal_24),
-                        contentDescription = null,
-                        Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        stringResource(R.string.terminal_hero_title),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        stringResource(R.string.terminal_hero_text),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    FilledTonalButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(context, LocalTerminalActivity::class.java)
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_launch_24), null, Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.terminal_open))
-                    }
-                    Text(
-                        stringResource(R.string.terminal_open_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
+                    Icon(painterResource(R.drawable.ic_terminal_24), null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.terminal_open))
                 }
+                Text(stringResource(R.string.comput_local_warning), style = MaterialTheme.typography.bodySmall)
             }
         }
+        Section(title = stringResource(R.string.lab_embedded_rish), icon = R.drawable.ic_adb_24dp) {
+            Text(
+                stringResource(R.string.lab_embedded_rish_summary),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.auto_start))
+                Switch(
+                    checked = prefs.autoRish,
+                    onCheckedChange = { prefs.setAutoRish(it) }
+                )
+            }
+        }
+
+        Section(title = stringResource(R.string.settings_terminal), icon = R.drawable.ic_terminal_24) {
+            Text(
+                stringResource(R.string.lab_terminal_size) + ": ${prefs.terminalFontSize}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Slider(
+                value = prefs.terminalFontSize.toFloat(),
+                onValueChange = { prefs.setTerminalFontSize(it.toInt()) },
+                valueRange = 8f..28f,
+                steps = 19
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.lab_keep_screen_on))
+                Switch(
+                    checked = prefs.keepScreenOn,
+                    onCheckedChange = { prefs.setKeepScreenOn(it) }
+                )
+            }
+        }
+
     }
 }

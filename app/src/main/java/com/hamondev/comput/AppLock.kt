@@ -1,7 +1,5 @@
 package com.hamondev.comput
 
-import android.content.Context
-import android.os.Build
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -15,24 +13,33 @@ import androidx.fragment.app.FragmentActivity
  * Optional biometric / device-credential gate. The session unlocks once and
  * re-locks whenever the app leaves the foreground.
  */
-class AppLock(private val context: Context) {
+class AppLock {
 
-    var unlocked: Boolean by mutableStateOf(true)
+    var unlocked: Boolean by mutableStateOf(!ComputApp.prefs.appLock)
         private set
 
-    /** Local terminal activity is on top: do not re-lock the main activity. */
-    var terminalVisible: Int = 0
+    private var visibleActivities = 0
+    private val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or
+        BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
-    fun onAppForeground() {
-        if (!ComputApp.prefs.appLock) {
-            unlocked = true
+    fun onActivityStarted() {
+        visibleActivities++
+        if (!ComputApp.prefs.appLock) unlocked = true
+    }
+
+    fun onActivityStopped(changingConfigurations: Boolean) {
+        visibleActivities--
+        if (visibleActivities == 0 && !changingConfigurations && ComputApp.prefs.appLock) {
+            unlocked = false
         }
     }
 
-    fun onAppBackground() {
-        if (ComputApp.prefs.appLock && terminalVisible == 0) {
-            unlocked = false
+    fun available(activity: FragmentActivity): Boolean {
+        if (BiometricManager.from(activity).canAuthenticate(allowed) == BiometricManager.BIOMETRIC_SUCCESS) {
+            return true
         }
+        Toast.makeText(activity, R.string.settings_app_lock_unavailable, Toast.LENGTH_LONG).show()
+        return false
     }
 
     fun unlock(activity: FragmentActivity, onResult: (Boolean) -> Unit) {
@@ -41,15 +48,8 @@ class AppLock(private val context: Context) {
             onResult(true)
             return
         }
-        val manager = BiometricManager.from(activity)
-        val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-        val can = manager.canAuthenticate(allowed)
-        if (can != BiometricManager.BIOMETRIC_SUCCESS) {
-            // The setting is on but no credential exists; never brick the app.
-            Toast.makeText(activity, R.string.settings_app_lock_unavailable, Toast.LENGTH_LONG).show()
-            unlocked = true
-            onResult(true)
+        if (!available(activity)) {
+            onResult(false)
             return
         }
         val executor = ContextCompat.getMainExecutor(activity)

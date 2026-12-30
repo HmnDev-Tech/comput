@@ -5,8 +5,11 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hamondev.comput.ComputApp
+import com.hamondev.comput.lab.MacroScheduler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +45,6 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     fun clear() {
         val session = current.value
         current.value = session.copy(output = "")
-        persistHistory(session.mode, session.history)
     }
 
     fun run(command: String) {
@@ -84,12 +86,19 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveMacro(name: String, command: String) {
-        if (name.isBlank() || name.length > 64 || command.isBlank() || command.length > MAX_COMMAND_LENGTH) return
+        if (name.isBlank() || name.length > 64 || '\u0000' in name ||
+            command.isBlank() || command.length > MAX_COMMAND_LENGTH || '\u0000' in command
+        ) return
         storeMacros(current.value.macros + (name.trim() to command))
     }
 
     fun deleteMacro(name: String) {
-        storeMacros(current.value.macros - name)
+        val session = current.value
+        val command = session.macros[name] ?: return
+        if (MacroScheduler.matches(getApplication(), session.mode, name, command)) {
+            MacroScheduler.cancel(getApplication())
+        }
+        storeMacros(session.macros - name)
     }
 
     /** JSON snapshot of history and macros for all modes (Settings export). */
@@ -106,39 +115,27 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Replace history and macros from an exported snapshot. */
-    fun importData(raw: String): Boolean {
-        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return false
-        return try {
-            sessions[current.value.mode] = current.value
-            for (mode in ComputMode.entries) {
-                val entry = root.optJSONObject(mode.name) ?: continue
-                val history = buildList {
-                    val array = entry.optJSONArray("history") ?: JSONArray()
-                    for (i in 0 until array.length()) {
-                        val line = array.optString(i)
-                        if (line.isNotBlank()) add(line)
-                    }
-                }.take(HISTORY_LIMIT)
-                val macros = buildMap {
-                    val json = entry.optJSONObject("macros") ?: JSONObject()
-                    for (name in json.keys()) {
-                        val command = json.optString(name)
-                        if (command.isNotBlank()) put(name, command)
-                    }
-                }
-                val previous = if (mode == current.value.mode) current.value else sessions.getValue(mode)
-                sessions[mode] = previous.copy(history = history, macros = macros)
-                persistHistory(mode, history)
-                storeMacrosFor(mode, macros)
-            }
-            current.value = sessions.getValue(current.value.mode)
-            true
-        } catch (_: Exception) {
-            false
+    suspend fun importData(raw: String): Boolean {
+        val entries = withContext(Dispatchers.Default) {
+            runCatching { parseBackup(raw) }.getOrNull()
+        } ?: return false
+        val editor = preferences.edit()
+        for ((mode, data) in entries) {
+            editor.putString("history_${mode.name}", JSONArray(data.history).toString())
+            editor.putString("macros_${mode.name}", JSONObject(data.macros).toString())
         }
+        MacroScheduler.cancel(getApplication())
+        editor.apply()
+        sessions[current.value.mode] = current.value
+        for ((mode, data) in entries) {
+            sessions[mode] = sessions.getValue(mode).copy(history = data.history, macros = data.macros)
+        }
+        current.value = sessions.getValue(current.value.mode)
+        return true
     }
 
     fun clearHistoryAndMacros() {
+        MacroScheduler.cancel(getApplication())
         for (mode in ComputMode.entries) {
             val previous = if (mode == current.value.mode) current.value else sessions.getValue(mode)
             sessions[mode] = previous.copy(history = emptyList(), macros = emptyMap())
@@ -179,15 +176,6 @@ class ComputViewModel(application: Application) : AndroidViewModel(application) 
     // manual review in ADB mode. Never replay them on migration or selection.
     private fun loadMacros(mode: ComputMode): Map<String, String> {
         val raw = preferences.getString("macros_${mode.name}", null) ?: return emptyMap()
-        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
-        return buildMap {
-            for (name in json.keys()) {
-                val lines = json.optJSONArray(name)
-                val command = if (lines != null) {
-                    (0 until lines.length()).joinToString("\n") { lines.optString(it) }
-                } else json.optString(name)
-                if (command.isNotBlank()) put(name, command)
-            }
-        }
+        return loadSavedMacros(raw)
     }
 }

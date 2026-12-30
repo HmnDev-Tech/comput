@@ -21,8 +21,8 @@ import java.io.ByteArrayOutputStream
 suspend fun runAdb(command: String): String = withContext(Dispatchers.IO) {
     val status = SheveryBridge.refresh()
     check(status.connected) { "Shevery is not running. Start it via ADB first." }
-    check(status.granted) { "ADB privileges are not granted. Tap \"Grant via Shevery\"." }
-    check(status.shellExec) { "Shevery did not grant CAP_SHELL_EXEC." }
+    check(status.granted) { "Allow shell access in Shevery." }
+    check(status.shellExec) { "Shell access is disabled in Shevery." }
     val binder = checkNotNull(SheveryPrivilege.getBinder()) { "Start Shevery first." }
     val service = IShizukuService.Stub.asInterface(binder)
     // The server logs argv in debug builds. Send user input over stdin and

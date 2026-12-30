@@ -5,23 +5,17 @@
 
 package com.hamondev.comput.ui
 
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,61 +26,47 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,44 +87,46 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.hamondev.comput.ComputApp
 import com.hamondev.comput.R
 import com.hamondev.comput.SheveryBridge
-import com.hamondev.comput.SheveryStatus
 import com.hamondev.comput.comput.ComputMode
 import com.hamondev.comput.comput.ComputState
 import com.hamondev.comput.comput.ComputViewModel
-import com.hamondev.comput.comput.LocalTerminalActivity
+import com.hamondev.comput.comput.MAX_COMMAND_LENGTH
 import com.hamondev.comput.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 
 private const val RUN_COMMAND = "com.termux.permission.RUN_COMMAND"
 
 @Composable
-fun ConsoleScreen() {
-    val activity = LocalActivity.current as ComponentActivity
+fun ConsoleScreen(clearance: Dp, fullscreen: Boolean, onFullscreen: (Boolean) -> Unit) {
     val vm: ComputViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
     val shevery by SheveryBridge.status.collectAsStateWithLifecycle()
     val termux = state.mode == ComputMode.TERMUX
     val context = LocalContext.current
-    val prefs = ComputApp.prefs
-    val drafts = remember {
-        val example = adbCommands.first()
-        mutableStateMapOf(ComputMode.ADB to TextFieldValue(example, TextRange(example.length)))
+    var adb by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    var external by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val draft = if (termux) external else adb
+    fun edit(value: TextFieldValue) {
+        if (value.text.length > MAX_COMMAND_LENGTH) {
+            Toast.makeText(context, R.string.comput_command_limit, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (termux) external = value else adb = value
     }
-    val draft = drafts[state.mode] ?: TextFieldValue()
-    val invalidCommand = draft.text.length > 16384 || '\u0000' in draft.text
+    val invalidCommand = draft.text.length > MAX_COMMAND_LENGTH || '\u0000' in draft.text
     val canSubmit = !invalidCommand && draft.text.isNotBlank()
     var picker by remember { mutableStateOf<Picker?>(null) }
     var setup by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var stopWaiting by remember(state.running) { mutableStateOf(false) }
     var filter by remember(state.mode) { mutableStateOf<String?>(null) }
-    var fullscreen by remember { mutableStateOf(false) }
+    BackHandler(fullscreen) { onFullscreen(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // Never replay a command automatically after leaving the app to grant access.
         if (granted) Toast.makeText(context, R.string.comput_permission_granted, Toast.LENGTH_LONG).show()
@@ -161,12 +143,13 @@ fun ConsoleScreen() {
         focus.clearFocus()
         filter = null
         vm.run(draft.text)
-        drafts.remove(state.mode)
+        edit(TextFieldValue())
     }
 
     fun insert(text: String) {
-        drafts[state.mode] = TextFieldValue(text, TextRange(text.length))
+        edit(TextFieldValue(text, TextRange(text.length)))
         picker = null
+        filter = null
     }
 
     val terminalList = rememberLazyListState()
@@ -180,147 +163,96 @@ fun ConsoleScreen() {
     val editor: @Composable () -> Unit = {
         CommandEditor(
             state, draft, fullscreen, invalidCommand, canSubmit,
-            onValueChange = { drafts[state.mode] = it }, onSubmit = ::submit,
+            onValueChange = ::edit, onSubmit = ::submit,
             onStop = { if (termux) stopWaiting = true else vm.cancel() }
         )
     }
-    val output: @Composable (Modifier) -> Unit = { modifier ->
-        OutputCard(
-            modifier, state, fullscreen, terminalList, filter,
-            onFilter = { filter = it }, onClear = { vm.clear(); filter = null },
-            onFullscreenChange = { fullscreen = it }, onSetup = { setup = true }
-        )
-    }
-
-    if (fullscreen) {
-        Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            output(Modifier.weight(1f))
-            if (filter == null || state.running) editor()
-        }
-        return
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.comput_title)) },
-                actions = {
-                    IconButton(onClick = { setup = true }) {
-                        Icon(
-                            painterResource(R.drawable.ic_help_outline_24dp),
-                            contentDescription = stringResource(R.string.comput_guide)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
-            )
-        }
-    ) { padding ->
-        BoxWithConstraints(
-            Modifier.fillMaxSize().padding(padding).navigationBarsPadding().imePadding()
-        ) {
-            val consoleHeight = (maxHeight - 430.dp).coerceAtLeast(280.dp)
-            Column(
-                Modifier.align(Alignment.TopCenter).widthIn(max = 880.dp).fillMaxWidth()
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                SheveryStatusCard(
-                    status = shevery,
-                    onGrant = { SheveryBridge.requestPermission() },
-                    onRecheck = { SheveryBridge.recheck() }
-                )
+    val keyboard = WindowInsets.isImeVisible
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.widthIn(max = 840.dp).fillMaxSize().padding(horizontal = 12.dp)
+            .padding(top = 4.dp, bottom = clearance + 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (!fullscreen && !keyboard) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                 ) {
-                    Tool(painter = painterResource(R.drawable.ic_search_24), label = R.string.comput_filter, active = filter != null) {
-                        filter = if (filter == null) "" else null
-                    }
-                    Tool(painter = painterResource(R.drawable.ic_history_24), label = R.string.comput_history) {
-                        picker = Picker.HISTORY
-                    }
-                    Tool(painter = painterResource(R.drawable.ic_symbol_apps_24), label = R.string.comput_macros) {
-                        picker = Picker.MACROS
-                    }
-                    Tool(painter = painterResource(R.drawable.ic_code_24dp), label = R.string.comput_presets) {
-                        picker = Picker.PRESETS
-                    }
-                    Tool(painter = painterResource(R.drawable.ic_close_24), label = R.string.comput_clear, enabled = !state.running) {
-                        vm.clear()
-                        insert("")
-                        filter = null
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilledTonalButton(
-                        onClick = { activity.startActivity(Intent(activity, LocalTerminalActivity::class.java)) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_terminal_24), null, Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.comput_local))
-                    }
-                    // Connected button group for the two shell modes.
-                    Row(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-                    ) {
-                        ComputMode.entries.forEachIndexed { index, mode ->
-                            val active = mode == state.mode
-                            ToggleButton(
-                                checked = active,
-                                onCheckedChange = { vm.select(mode) },
-                                enabled = !state.running,
-                                shapes = when (index) {
-                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    ComputMode.entries.lastIndex ->
-                                        ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                },
-                                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (mode == ComputMode.ADB) R.string.comput_shell
-                                        else R.string.comput_external
-                                    ),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-                editor()
-                key(state.mode) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        examples.take(5).forEach { example ->
-                            FilterChip(
-                                selected = draft.text == example, onClick = { insert(example) },
-                                shape = CircleShape,
-                                label = { Text(example, fontFamily = FontFamily.Monospace) }
+                    ComputMode.entries.forEachIndexed { index, mode ->
+                        val active = mode == state.mode
+                        ToggleButton(
+                            checked = active,
+                            onCheckedChange = { vm.select(mode) },
+                            enabled = !state.running,
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                ComputMode.entries.lastIndex ->
+                                    ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton }
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (mode == ComputMode.ADB) R.string.comput_shell
+                                    else R.string.comput_external
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
-                output(Modifier.height(consoleHeight))
+                IconButton(onClick = { setup = true }) {
+                    Icon(painterResource(R.drawable.ic_help_outline_24dp), stringResource(R.string.comput_guide))
+                }
+            }
+            if (!termux && !shevery.canRunShell) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(when {
+                            shevery.connecting -> R.string.shevery_connecting
+                            !shevery.connected -> R.string.shevery_status_not_running
+                            !shevery.granted -> R.string.shevery_status_no_permission
+                            else -> R.string.shevery_capability_missing
+                        }),
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant
+                    )
+                    if (!shevery.connecting) {
+                        val grant = shevery.connected && !shevery.granted
+                        TextButton(onClick = {
+                            if (grant) SheveryBridge.requestPermission() else SheveryBridge.recheck()
+                        }) {
+                            Text(stringResource(if (grant) R.string.shevery_grant else R.string.shevery_recheck))
+                        }
+                    }
+                }
             }
         }
+        OutputCard(
+            Modifier.weight(1f), state, fullscreen, terminalList, filter,
+            onFilter = { filter = it }, onClear = { vm.clear(); filter = null },
+            onFullscreenChange = onFullscreen, onInsert = ::insert
+        )
+        if (!fullscreen && !keyboard) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Picker.entries.forEach { kind ->
+                    FilledTonalButton(
+                        onClick = { picker = kind },
+                        contentPadding = PaddingValues(horizontal = 14.dp)
+                    ) { Text(stringResource(kind.title)) }
+                }
+            }
+        }
+        if (filter == null || state.running) editor()
     }
     if (setup) GuideBottomSheet(showTermux = termux, onDismiss = { setup = false })
     picker?.let { kind ->
@@ -353,104 +285,6 @@ fun ConsoleScreen() {
     }
 }
 
-/**
- * Hero card: fresh Shevery-API state with a morphing MaterialShapes badge.
- * Single-select permission flow: grant through Shevery, recheck, run.
- */
-@Composable
-private fun SheveryStatusCard(
-    status: SheveryStatus,
-    onGrant: () -> Unit,
-    onRecheck: () -> Unit,
-) {
-    val reduced = LocalReducedMotion.current
-    val turn = if (reduced) {
-        0f
-    } else {
-        val transition = rememberInfiniteTransition(label = "shevery-badge")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(tween(12_000)),
-            label = "shevery-badge-turn"
-        ).value
-    }
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = when {
-            status.canRunShell -> colors.primaryContainer
-            status.connected -> colors.secondaryContainer
-            else -> colors.surfaceContainerHigh
-        }
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Decorative status badge: one abstract shape per card, rotating.
-            Surface(
-                Modifier.size(48.dp).rotate(if (reduced) 0f else turn),
-                shape = MaterialShapes.Cookie9Sided.toShape(),
-                color = colors.primary
-            ) {
-                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (status.connecting) {
-                        CircularProgressIndicator(
-                            Modifier.size(20.dp),
-                            color = colors.onPrimary,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(
-                            painterResource(
-                                when {
-                                    status.canRunShell -> R.drawable.ic_symbol_check_24
-                                    status.connected -> R.drawable.ic_adb_24dp
-                                    else -> R.drawable.ic_warning_24
-                                }
-                            ),
-                            contentDescription = null,
-                            Modifier.size(24.dp),
-                            tint = colors.onPrimary
-                        )
-                    }
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    stringResource(R.string.shevery_status_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    when {
-                        status.connecting -> stringResource(R.string.shevery_connecting)
-                        status.canRunShell -> stringResource(
-                            R.string.shevery_status_connected, status.uid, status.version
-                        )
-                        status.connected && !status.granted ->
-                            stringResource(R.string.shevery_status_no_permission)
-                        status.connected -> stringResource(R.string.shevery_capability_missing)
-                        else -> stringResource(R.string.shevery_status_not_running)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-            }
-            when {
-                status.connected && !status.granted -> FilledTonalButton(onClick = onGrant) {
-                    Text(stringResource(R.string.shevery_grant))
-                }
-                !status.connected -> TextButton(onClick = onRecheck) {
-                    Text(stringResource(R.string.shevery_recheck))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun CommandEditor(
     state: ComputState,
@@ -464,17 +298,19 @@ private fun CommandEditor(
 ) {
     val colors = MaterialTheme.colorScheme
     val termux = state.mode == ComputMode.TERMUX
-    val examples = if (termux) termuxCommands else adbCommands
     val reduced = LocalReducedMotion.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
+        TextField(
             value = draft,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f),
             shape = RoundedCornerShape(22.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
-            label = { Text(stringResource(R.string.comput_command)) },
-            placeholder = { Text(examples.first(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent
+            ),
+            placeholder = { Text(stringResource(R.string.comput_command), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = {
                 Text("$", style = MaterialTheme.typography.titleMedium, color = colors.primary)
             },
@@ -512,8 +348,8 @@ private fun CommandEditor(
             modifier = Modifier.size(56.dp),
             shape = RoundedCornerShape(radius),
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (state.running) colors.errorContainer else colors.primaryContainer,
-                contentColor = if (state.running) colors.onErrorContainer else colors.onPrimaryContainer
+                containerColor = if (state.running) colors.errorContainer else colors.primary,
+                contentColor = if (state.running) colors.onErrorContainer else colors.onPrimary
             )
         ) {
             if (state.running) {
@@ -543,28 +379,28 @@ private fun OutputCard(
     onFilter: (String?) -> Unit,
     onClear: () -> Unit,
     onFullscreenChange: (Boolean) -> Unit,
-    onSetup: () -> Unit
+    onInsert: (String) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     val termux = state.mode == ComputMode.TERMUX
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = colors.surfaceContainerLow) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = colors.surfaceContainerLow) {
         Column {
-            Surface(color = colors.surfaceContainerHigh) {
+            Surface(color = colors.surfaceContainerLow) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         stringResource(
-                            if (fullscreen) {
+                            if (fullscreen || WindowInsets.isImeVisible) {
                                 if (termux) R.string.comput_external else R.string.comput_shell
                             } else R.string.comput_output
                         ),
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium
                     )
-                    if (fullscreen) IconButton(onClick = { onFilter(if (filter == null) "" else null) }) {
+                    IconButton(enabled = state.output.isNotEmpty() || filter != null, onClick = { onFilter(if (filter == null) "" else null) }) {
                         Icon(
                             painterResource(R.drawable.ic_search_24),
                             contentDescription = stringResource(R.string.comput_filter)
@@ -625,51 +461,10 @@ private fun OutputCard(
                     }
                 )
             }
-            Transcript(state.output, filter.orEmpty(), termux, terminalList, onSetup)
+            Transcript(state.output, filter.orEmpty(), termux, terminalList, onInsert)
         }
     }
 }
-
-@Composable
-private fun Tool(
-    painter: androidx.compose.ui.graphics.painter.Painter? = null,
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    label: Int,
-    active: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit
-) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val reduced = LocalReducedMotion.current
-    val radius by animateDpAsState(
-        if (pressed || active) 16.dp else 28.dp,
-        animationSpec = if (reduced) snap() else MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "comput-action-radius"
-    )
-    FilledIconButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.size(52.dp),
-        shape = RoundedCornerShape(radius), interactionSource = source,
-        colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = if (active) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.primaryContainer,
-            contentColor = if (active) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onPrimaryContainer
-        )
-    ) {
-        if (painter != null) Icon(painter, stringResource(label))
-        else if (icon != null) Icon(icon, stringResource(label))
-    }
-}
-
-// Convenience overload for vector icons (material-icons-core set).
-@Composable
-private fun Tool(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: Int,
-    active: Boolean = false,
-    onClick: () -> Unit
-) = Tool(painter = null, icon = icon, label = label, active = active, onClick = onClick)
 
 @Composable
 private fun Transcript(
@@ -677,17 +472,48 @@ private fun Transcript(
     query: String,
     termux: Boolean,
     list: LazyListState,
-    onSetup: () -> Unit
+    onInsert: (String) -> Unit
 ) {
     if (output.isEmpty()) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            Text(
-                stringResource(if (termux) R.string.comput_termux_hint else R.string.comput_adb_hint),
-                style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        val colors = MaterialTheme.colorScheme
+        val examples = if (termux) listOf("pwd", "uname -a", "pkg list-installed")
+            else listOf("adb shell id", "dumpsys battery", "pm list packages -3")
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            val angle by animateFloatAsState(
+                if (termux) 24f else 0f,
+                animationSpec = if (LocalReducedMotion.current) snap() else MaterialTheme.motionScheme.defaultSpatialSpec(),
+                label = "shell mark"
             )
-            if (termux) TextButton(onClick = onSetup) {
-                Text(stringResource(R.string.comput_setup))
+            Box(Modifier.padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                Surface(
+                    Modifier.size(84.dp).rotate(angle),
+                    shape = MaterialShapes.Cookie9Sided.toShape(), color = colors.tertiaryContainer
+                ) {}
+                Icon(painterResource(R.drawable.ic_terminal_24), null, Modifier.size(40.dp),
+                    tint = colors.onTertiaryContainer)
+            }
+            examples.forEachIndexed { i, command ->
+                val outer = 24.dp
+                val top = if (i == 0) outer else 6.dp
+                val bottom = if (i == examples.lastIndex) outer else 6.dp
+                Surface(
+                    onClick = { onInsert(command) },
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    shape = RoundedCornerShape(top, top, bottom, bottom),
+                    color = colors.surfaceContainerHigh
+                ) {
+                    Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(command, Modifier.weight(1f), fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodyMedium)
+                        Icon(painterResource(R.drawable.ic_arrow_downward_24), null,
+                            Modifier.size(20.dp), tint = colors.primary)
+                    }
+                }
             }
         }
         return

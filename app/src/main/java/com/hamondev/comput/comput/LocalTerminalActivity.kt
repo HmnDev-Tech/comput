@@ -22,42 +22,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.ui.res.painterResource
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -107,9 +97,18 @@ class LocalTerminalActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        ComputApp.appLock.onActivityStarted()
+    }
+
+    override fun onStop() {
+        ComputApp.appLock.onActivityStopped(isChangingConfigurations)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
-        ComputApp.appLock.terminalVisible++
         updateSecureFlag()
         // A notification can reopen this Activity directly after the app lock expires.
         unlocked = !ComputApp.prefs.appLock || ComputApp.appLock.unlocked
@@ -135,7 +134,6 @@ class LocalTerminalActivity : FragmentActivity() {
     }
 
     override fun onPause() {
-        ComputApp.appLock.terminalVisible = (ComputApp.appLock.terminalVisible - 1).coerceAtLeast(0)
         // Keep the service running, but detach the display until the next auth check.
         unlocked = false
         super.onPause()
@@ -155,7 +153,7 @@ class LocalTerminalActivity : FragmentActivity() {
         setContent {
             ComputTheme {
                 Surface {
-                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                         if (!unlocked) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 FilledTonalButton(onClick = {
@@ -169,11 +167,6 @@ class LocalTerminalActivity : FragmentActivity() {
                             }
                             return@Column
                         }
-                        Text(
-                            stringResource(R.string.comput_local_warning),
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.bodySmall
-                        )
                         val model = terminal
                         val error = startError ?: model?.error
                         if (model?.stopped == true) {
